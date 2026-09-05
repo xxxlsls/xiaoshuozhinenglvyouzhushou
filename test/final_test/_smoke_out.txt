@@ -1,0 +1,49 @@
+======================================================================
+[SMOKE] query = 华为擎云 L540 的 BIOS 密码有什么作用？
+======================================================================
+======================================================================
+item_names       = ['华为擎云 L540']
+rewritten_query  = 华为擎云 L540 的 BIOS 密码有什么作用？
+history          = 2
+embedding_chunks = 5
+hyde_chunks      = 5
+web_search_docs  = 3
+rrf_chunks       = 6
+   rrf[1] keys=['chunk_id', 'content', 'item_name', 'title'] content_len=660 title='2.4.1 BIOS 密码的作用'
+   rrf[2] keys=['chunk_id', 'content', 'item_name', 'title'] content_len=443 title='2.4.2 配置 BIOS 管理员密码和 BIOS 用户密码'
+   rrf[3] keys=['chunk_id', 'content', 'item_name', 'title'] content_len=77 title='2.4 设置 BIOS 密码'
+   rrf[4] keys=['chunk_id', 'content', 'item_name', 'title'] content_len=456 title='2.4.3 修改 BIOS 管理员密码和 BIOS 用户密码'
+   rrf[5] keys=['chunk_id', 'content', 'item_name', 'title'] content_len=14 title='2 BIOS 设置'
+   rrf[6] keys=['chunk_id', 'content', 'item_name', 'title'] content_len=75 title='2.1 进入 BIOS 设置界面的方法'
+   web[1] keys=['snippet', 'title', 'url'] snippet_len=1062 title='【华为商用】UOS&KOS系统计算机如何设置BIOS密码' url='https://consumer.huawei.com/cn/support/c'
+   web[2] keys=['snippet', 'title', 'url'] snippet_len=597 title='【华为商用】KOS系统计算机如何设置无密码启动' url='https://consumer.huawei.com/cn/support/c'
+   web[3] keys=['snippet', 'title', 'url'] snippet_len=1095 title='华为擎云 L540' url='https://baike.baidu.com/item/华为擎云%20L540'
+reranked_docs    = 2
+   [1] score=0.9962782913492785 source=web title='【华为商用】UOS&KOS系统计算机如何设置BIOS密码'
+   [2] score=0.8584814629082023 source=local title='2.4.1 BIOS 密码的作用'
+task_result      = 根据参考内容，华为擎云 L540 的 BIOS 密码具有以下作用：
+
+1. **启动密码功能**  
+   在 BIOS 中开启“启动时检查菜单密码”选项后，计算机开机进入系统或 BIOS 设置界面前
+----------------------------------------------------------------------
+answer           = 根据参考内容，华为擎云 L540 的 BIOS 密码具有以下作用：
+
+1. **启动密码功能**  
+   在 BIOS 中开启“启动时检查菜单密码”选项后，计算机开机进入系统或 BIOS 设置界面前，会提示输入“启动密码”。此时，输入 **BIOS 管理员密码** 或 **BIOS 用户密码** 均可成功进入系统或 BIOS 设置界面。
+
+2. **配置密码功能**  
+   进入 BIOS 设置界面时，系统会提示输入“配置密码”，根据所输入的密码类型，权限不同：
+   - 输入 **BIOS 管理员密码**：可修改 BIOS 的任意配置。
+   - 输入 **BIOS 用户密码**：仅可查看 BIOS 配置，无法修改除用户密码外的其他设置。
+
+3. **权限区分**
+   - **BIOS 管理员密码**：权限最高，可用于修改所有 BIOS 设置，并可清除 BIOS 用户密码。
+   - **BIOS 用户密码**：权限较低，仅限查看配置，不可修改非密码类设置。
+
+4. **安全与管理提示**
+   - 华为擎云 L540 出厂时未预设 BIOS 管理员密码或用户密码，也无通用密码。
+   - 一旦设置，请务必妥善保管。若同时丢失管理员密码和用户密码，只能通过更换主板才能恢复访问。
+
+> 注：华为擎云 L540 属于参考内容[1]中列出的适用产品范围，其 BIOS 密码设置与操
+======================================================================
+SMOKE_OK
