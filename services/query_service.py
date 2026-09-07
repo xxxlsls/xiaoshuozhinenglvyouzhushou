@@ -34,6 +34,8 @@ class QueryService:
                 "session_id": session_id,
                 "task_id": task_id,
                 "is_stream": is_stream,
+                "item_names": [],
+                "rewritten_query": "",
             }
 
             # 3. 执行查询图谱

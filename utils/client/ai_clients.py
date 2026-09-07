@@ -17,7 +17,7 @@ from FlagEmbedding import FlagReranker
 
 from utils.client.base import BaseClientManager, logger
 
-load_dotenv()
+load_dotenv(override=False)
 
 
 class AIClients(BaseClientManager):

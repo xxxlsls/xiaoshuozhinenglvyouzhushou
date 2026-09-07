@@ -2,7 +2,11 @@
 查询路由
 """
 import os
+import sys
 import asyncio
+
+# 将项目根目录加入 sys.path，解决直接运行时找不到顶层模块的问题
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import uvicorn
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Request, Depends
@@ -31,6 +35,10 @@ def register_routes(app):
         if not os.path.exists(path):
             raise HTTPException(status_code=404, detail="Chat page not found")
         return FileResponse(path)
+
+    @app.get("/import")
+    async def import_root():
+        return FileResponse(path=os.path.join(get_front_page_dir(), "import.html"))
 
     @app.post("/query", response_model=QueryResponse | StreamSubmitResponse)
     async def query(

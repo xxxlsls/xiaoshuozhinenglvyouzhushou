@@ -1,10 +1,14 @@
 """
     router 是总装车间——把前面所有零件（paths、schema、service、deps、task_util）装配成一个能跑的 FastAPI 服务
     """
+import sys
 import uvicorn
 from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Depends
 from fastapi.responses import FileResponse
 import os
+
+# 将项目根目录加入 sys.path，解决直接运行时找不到顶层模块的问题
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from starlette.middleware.cors import CORSMiddleware
 from starlette.staticfiles import StaticFiles
@@ -21,6 +25,13 @@ def register_router(app:FastAPI):
     @app.get("/import")
     async def import_root():
         return FileResponse(path=os.path.join(get_front_page_dir(), "import.html"))
+
+    @app.get("/chat")
+    async def chat_page():
+        path = os.path.join(get_front_page_dir(), "chat.html")
+        if not os.path.exists(path):
+            raise HTTPException(status_code=404, detail="Chat page not found")
+        return FileResponse(path)
 
     @app.post("/upload",response_model=UploadResponse)
     async def upload_file_endpoint(
@@ -65,6 +76,7 @@ def create_app() -> FastAPI:
 if __name__ == '__main__':
     uvicorn.run(
         app=create_app(),
-        host="127.0.0.1", port=8000,
+        host="127.0.0.1",
+        port=8000,
         log_level="info"
     )

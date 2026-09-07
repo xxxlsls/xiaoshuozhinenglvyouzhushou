@@ -3,3 +3,4 @@ temp_data/
 __pycache__/
 *.pyc
 .idea/
+batch_import.py

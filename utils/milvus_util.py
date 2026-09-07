@@ -134,3 +134,31 @@ def item_names_filter(item_names: List[str]) -> Tuple[str, Dict[str, Any]]:
     expr = "item_name in {item_names}"
     expr_params = {"item_names": item_names}
     return expr, expr_params
+
+
+def travel_filter(cities: List[str], content_type: str = "") -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
+    """构建旅游领域的过滤表达式
+
+    Args:
+        cities: 城市/目的地列表，如 ["三亚", "云南"]
+        content_type: 内容类型，如 "景点介绍"、"线路推荐"
+
+    Returns:
+        (expr, expr_params) 或 (None, None) 如果两个参数都为空
+    """
+    conditions = []
+    params = {}
+
+    if cities:
+        conditions.append("city in {cities}")
+        params["cities"] = cities
+
+    if content_type:
+        conditions.append("content_type == {content_type}")
+        params["content_type"] = content_type
+
+    if not conditions:
+        return None, None
+
+    expr = " and ".join(conditions)
+    return expr, params

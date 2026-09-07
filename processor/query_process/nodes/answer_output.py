@@ -107,7 +107,7 @@ class AnswerOutputNode(BaseNode):
         """格式化重排序文档，带字符预算控制
 
         每篇文档格式：
-        [1] [source=local] [chunk_id=xxx] [title=xxx] [score=0.9234]
+        [1] [source=local] [chunk_id=xxx] [title=xxx] [city=三亚] [content_type=景点介绍] [source_file=三亚景点推荐] [score=0.9234]
         文档内容...
 
         超出预算后截断，返回 (格式化文本, 剩余预算)
@@ -128,6 +128,11 @@ class AnswerOutputNode(BaseNode):
                                     ("chunk_id", "[chunk_id={}]"),
                                     ("url", "[url={}]"),
                                     ("title", "[title={}]"),
+                                    # 旅游元数据字段，用于答案溯源
+                                    ("city", "[city={}]"),
+                                    ("content_type", "[content_type={}]"),
+                                    ("entity_name", "[entity_name={}]"),
+                                    ("source_file", "[source_file={}]"),
                                     ("score", "[score={}]")]:
                 raw_value = doc.get(field)
                 # 网络文档的 chunk_id、Reranker 降级时的 score 都是 None，

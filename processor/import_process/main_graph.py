@@ -10,6 +10,7 @@ from processor.import_process.nodes.import_milvus import ImportMilvusNode
 from processor.import_process.nodes.item_name_recognition import ItemNameRecognitionNode
 from processor.import_process.nodes.md_img import MarkDownImageNode
 from processor.import_process.nodes.pdf_to_md import PdfToMdNode
+from processor.import_process.nodes.travel_meta_extract import TravelMetaExtractNode
 from processor.import_process.state import ImportGraphState, create_default_state
 
 
@@ -32,6 +33,7 @@ def create_import_graph():
         "pdf_to_md_node": PdfToMdNode(),
         "md_img_node": MarkDownImageNode(),
         "document_split_node": DocumentSplitNode(),
+        "travel_meta_extract_node": TravelMetaExtractNode(),
         "item_name_rec_node": ItemNameRecognitionNode(),
         "bge_embedding_node": BgeEmbeddingChunksNode(),
         "import_milvus_node": ImportMilvusNode(),
@@ -55,7 +57,8 @@ def create_import_graph():
     # 3.2 顺序边
     graph_pipeline.add_edge("pdf_to_md_node", "md_img_node")
     graph_pipeline.add_edge("md_img_node", "document_split_node")
-    graph_pipeline.add_edge("document_split_node", "item_name_rec_node")
+    graph_pipeline.add_edge("document_split_node", "travel_meta_extract_node")
+    graph_pipeline.add_edge("travel_meta_extract_node", "item_name_rec_node")
     graph_pipeline.add_edge("item_name_rec_node", "bge_embedding_node")
     graph_pipeline.add_edge("bge_embedding_node", "import_milvus_node")
     graph_pipeline.add_edge("import_milvus_node", END)

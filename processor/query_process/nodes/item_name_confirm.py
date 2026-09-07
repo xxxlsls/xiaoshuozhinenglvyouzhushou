@@ -1,6 +1,7 @@
-"""商品名称确认节点
+"""目的地确认节点
 
-从用户查询中提取商品名称，通过向量相似度匹配与数据库中已有商品对齐确认。
+从用户查询中提取目的地/城市名称，通过向量相似度匹配与数据库中已有目的地对齐确认。
+同时提取内容类型（景点介绍/线路推荐等）用于检索过滤。
 """
 
 import logging
@@ -26,24 +27,24 @@ logger  = logging.getLogger(__name__)
 
 
 class ItemNameExtractor:
-    """商品名提取器：基于用户原始问题和历史对话提取商品名"""
+    """目的地提取器：基于用户原始问题和历史对话提取目的地/城市名"""
     def __init__(self):
         self._config = get_config()
 
 
     def extract_item_name(self, original_query: str, history_text: str) -> Dict[str, Any]:
         """
-        LLM 根据用户原始问题提取商品名
+        LLM 根据用户原始问题提取目的地/城市名和内容类型
 
         Args:
             original_query: 用户原始问题
             history_text: 格式化后的历史对话文本
 
         Returns:
-            {"item_names": [...], "rewritten_query": "..."}
+            {"item_names": [...], "content_type": "...", "rewritten_query": "..."}
         """
         # ① 默认返回值（兜底）
-        result = {"item_names":[], "rewritten_query": original_query}
+        result = {"item_names":[], "content_type": "", "rewritten_query": original_query}
 
         # ② 获取 LLM 客户端（JSON Mode）
         llm_client = AIClients.get_openai_llm(response_format=True)
@@ -55,7 +56,7 @@ class ItemNameExtractor:
                    history_text=history_text if history_text else "暂无上下文",
                    query=original_query
                )
-        system_prompt = "你是一个专业的客服助手，擅长理解用户意图和提取关键信息。"
+        system_prompt = "你是一个专业的旅游顾问助手，擅长理解用户旅行意图和提取关键信息。"
 
         # ④ 调用 LLM
         llm_response = llm_client.invoke([
@@ -74,6 +75,7 @@ class ItemNameExtractor:
             parsed_result = self._clean_parse(llm_response.content)
             result["rewritten_query"] = parsed_result.get("rewritten_query") or original_query
             result["item_names"] = parsed_result.get("item_names") or []
+            result["content_type"] = parsed_result.get("content_type") or ""
         except (JSONDecodeError, ValueError) as e:
             logger.error(f"清洗以及解析LLM的输出失败：{str(e)}")
 
@@ -90,9 +92,21 @@ class ItemNameExtractor:
         try:
             parsed_llm_result = json.loads(content)
             return {"item_names": parsed_llm_result.get("item_names", []),
+                    "content_type": parsed_llm_result.get("content_type", ""),
                     "rewritten_query": parsed_llm_result.get("rewritten_query", "")}
         except JSONDecodeError as e:
             raise ValueError(f"JSON反序列LLM的输出失败：{str(e)}")
+
+
+# content_type → item_name 中常见的关键词映射，用于多条高置信结果时二次消歧
+_CONTENT_TYPE_KEYWORDS: Dict[str, List[str]] = {
+    "酒店信息": ["住宿", "酒店", "民宿"],
+    "景点介绍": ["景点", "景区", "游玩"],
+    "交通指南": ["交通", "出行", "路线"],
+    "美食推荐": ["美食", "小吃", "餐饮", "餐厅"],
+    "线路推荐": ["线路", "行程", "游线"],
+    "文化民俗": ["文化", "民俗", "风情"],
+}
 
 
 class ItemNameAligner:
@@ -101,13 +115,13 @@ class ItemNameAligner:
         self._config = get_config()
 
 
-    def match_align_filter(self, item_names: List[str]) -> Tuple[List[str], List[str]]:
+    def match_align_filter(self, item_names: List[str], content_type: str = "") -> Tuple[List[str], List[str]]:
         """执行匹配、对齐、过滤三步流程"""
         # ① 查询向量数据库
         search_result = self._match_vector(item_names)
 
-        # ② 评分对齐
-        confirmed, options = self._item_name_score_align(search_result)
+        # ② 评分对齐（传入 content_type 辅助消歧）
+        confirmed, options = self._item_name_score_align(search_result, content_type)
 
         # ③ 分数差异过滤（仅当 confirmed 有多个时）
         if len(confirmed) > 1:
@@ -150,7 +164,7 @@ class ItemNameAligner:
         # ⑥ 返回
         return search_results
 
-    def _item_name_score_align(self, search_results: List[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
+    def _item_name_score_align(self, search_results: List[Dict[str, Any]], content_type: str = "") -> Tuple[List[str], List[str]]:
         """根据评分对齐商品名称（三档：高置信确认 / 中置信候选 / 低置信忽略）"""
         # ① 定义两个容器
         confirmed = []
@@ -177,12 +191,19 @@ class ItemNameAligner:
                     picked = high[0]["item_name"]
                     if picked not in confirmed:
                         confirmed.append(picked)
-                # 场景 C: 多条高置信且无精确匹配 → 前 3 条进候选让用户选（有歧义）
+                # 场景 C: 多条高置信且无精确匹配 → 先尝试用 content_type 消歧
                 else:
-                    for h in high[:3]:
-                        picked = h["item_name"]
-                        if picked not in options and picked not in confirmed:
-                            options.append(picked)
+                    disambiguated = self._disambiguate_by_content_type(high, content_type)
+                    if disambiguated:
+                        # content_type 成功消歧 → 直接确认
+                        if disambiguated not in confirmed:
+                            confirmed.append(disambiguated)
+                    else:
+                        # 无法消歧 → 前 3 条进候选让用户选
+                        for h in high[:3]:
+                            picked = h["item_name"]
+                            if picked not in options and picked not in confirmed:
+                                options.append(picked)
             else:
                 # 2.2 中置信区（0.6 ≤ score < 0.7）：取前 3 条进候选；低于 0.6 直接忽略（匹配不可靠）
                 mid = [m for m in matches
@@ -194,6 +215,24 @@ class ItemNameAligner:
 
         # ③ 返回（options 最多 3 个）
         return confirmed, options[:3]
+
+    @staticmethod
+    def _disambiguate_by_content_type(high_matches: List[Dict[str, Any]], content_type: str) -> str:
+        """利用 content_type 关键词在多条高置信结果中消歧，返回唯一匹配名或空字符串"""
+        if not content_type:
+            return ""
+        keywords = _CONTENT_TYPE_KEYWORDS.get(content_type, [])
+        if not keywords:
+            return ""
+        # 在高置信结果中找包含 content_type 关键词的条目
+        candidates = [
+            m for m in high_matches
+            if any(kw in str(m["item_name"]) for kw in keywords)
+        ]
+        # 恰好命中一条 → 消歧成功
+        if len(candidates) == 1:
+            return candidates[0]["item_name"]
+        return ""
 
 
     def _item_name_score_filter(self, confirmed: List[str], search_results: List[Dict[str, Any]]):
@@ -213,9 +252,9 @@ class ItemNameAligner:
 
 
 class ItemNameConfirmNode(BaseNode):
-    """商品名称确认节点
+    """目的地确认节点
 
-    流程: 获取历史 → LLM提取商品名 → 向量匹配 → 评分对齐 → 更新状态 → 历史回填
+    流程: 获取历史 → LLM提取目的地和内容类型 → 向量匹配 → 评分对齐 → 更新状态 → 历史回填
     """
     name = "item_name_confirm"
 
@@ -235,19 +274,20 @@ class ItemNameConfirmNode(BaseNode):
             f"{msg.get('role')}: {msg.get('text')}" for msg in chat_history
         )  # "role: text\n..." 格式
 
-        # ③ 调用 LLM 提取商品名
+        # ③ 调用 LLM 提取目的地和内容类型
         clean_llm_result = self._item_name_extractor.extract_item_name(original_query, history_text)
         item_names = clean_llm_result.get("item_names") or []
+        content_type = clean_llm_result.get("content_type") or ""
         rewritten_query = clean_llm_result.get("rewritten_query") or original_query
 
-        # ④ 向量匹配 + 过滤
+        # ④ 向量匹配 + 过滤（传入 content_type 辅助消歧）
         if item_names:
-            confirmed, options = self._item_name_aligner.match_align_filter(item_names)
+            confirmed, options = self._item_name_aligner.match_align_filter(item_names, content_type)
         else:
             confirmed, options = [], []
 
         # ⑤ 决策分支，更新 state
-        self._decide(state, item_names, confirmed, options, rewritten_query)
+        self._decide(state, item_names, confirmed, options, rewritten_query, content_type)
 
         # ⑥ 历史回填
         state["history"] = chat_history
@@ -257,16 +297,17 @@ class ItemNameConfirmNode(BaseNode):
         return state
 
     def _decide(self, state: QueryGraphState, item_names: List[str],
-                confirmed: List[str], options: List[str], rewritten_query: str):
+                confirmed: List[str], options: List[str], rewritten_query: str, content_type: str):
         """根据对齐结果更新 state"""
+        # 设置内容类型（无论哪种分支都需要）
+        state['content_type'] = content_type
+
         if confirmed:
             state['rewritten_query'] = rewritten_query
             state['item_names'] = confirmed
-        elif options:
-            state['answer'] = f"我不确定您指的是哪款产品。您是在询问以下产品吗：{','.join(options)}？"
         else:
-            state['answer'] = "抱歉，我无法识别..."
-        pass
+            state['rewritten_query'] = rewritten_query
+            logger.info(f"目的地未高置信匹配到，跳过确认继续搜索流程。提取名: {item_names}，候选: {options}")
 
 
 # ================================================================== #
@@ -275,7 +316,7 @@ class ItemNameConfirmNode(BaseNode):
 
 if __name__ == "__main__":
     state = {
-        "original_query": "如何使用 万用表",
+        "original_query": "三亚有哪些必去景点",
         "session_id": "1234567890",
         "history": []
     }

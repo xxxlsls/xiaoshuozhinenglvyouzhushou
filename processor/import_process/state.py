@@ -59,6 +59,9 @@ class ImportGraphState(TypedDict, total=False):
     chunks: List  # 文档切片列表
 
     # ==================== 默认状态 ====================
+
+
+
     # ==================== 新增状态 ====================
     travel_meta: dict  # 抽取出的元数据
 
@@ -92,6 +95,12 @@ GRAPH_DEFAULT_STATE: ImportGraphState = {
     "chunks": [],
 
     "item_name": "",
+
+    "travel_meta": {},
+
+    "city": "",
+
+    "content_type": "",
 
 }
 

@@ -50,11 +50,10 @@ class WebMcpSearchNode(BaseNode):
         mcp_result = asyncio.run(self._execute_web_mcp_search(validated_query))
 
         if not mcp_result:
-            return state
+            return {}
 
-        # 3. 更新 state web_search_docs
-        state['web_search_docs'] = mcp_result
-        return state
+        # 3. 只返回本节点变更的字段，避免并行节点写同一 key（如 session_id）冲突
+        return {"web_search_docs": mcp_result}
 
     def _validate_state(self, state: QueryGraphState) -> Tuple[str, List[str]]:
         """校验输入参数。
@@ -76,7 +75,7 @@ class WebMcpSearchNode(BaseNode):
         if not rewritten_query or not isinstance(rewritten_query, str):
             raise StateFieldError(node_name=self.name, field_name='rewritten_query', expected_type=str)
 
-        if not item_names or not isinstance(item_names, list):
+        if item_names is None or not isinstance(item_names, list):
             raise StateFieldError(node_name=self.name, field_name='item_names', expected_type=list)
 
         # 3. 返回

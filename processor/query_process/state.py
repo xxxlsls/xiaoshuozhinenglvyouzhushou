@@ -23,7 +23,8 @@ class QueryGraphState(TypedDict):
     reranked_docs: list           # 重排序后的文档
     prompt: str                   # 提示词
     answer: str                   # 答案
-    item_names: List[str]         # 商品名称
+    item_names: List[str]         # 商品名称（旅游场景下为目的地/城市名称）
+    content_type: str              # 内容类型（景点介绍/线路推荐/酒店信息/美食推荐/交通指南/文化民俗）
     rewritten_query: str          # 重写查询
     history: list                 # 历史对话
     is_stream: bool               # 是否流式输出
@@ -44,6 +45,7 @@ DEFAULT_STATE: QueryGraphState = {
     "prompt": "",
     "answer": "",
     "item_names": [],
+    "content_type": "",
     "rewritten_query": "",
     "history": [],
     "is_stream": False,

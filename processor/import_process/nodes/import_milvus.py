@@ -42,6 +42,12 @@ _SCALAR_FIELDS: Sequence[ScalarFieldSpec] = (
     ScalarFieldSpec(field_name="parent_title", datatype=DataType.VARCHAR, max_length=65535),
     ScalarFieldSpec(field_name="file_title", datatype=DataType.VARCHAR, max_length=65535),
     ScalarFieldSpec(field_name="item_name", datatype=DataType.VARCHAR, max_length=65535),
+    # ==================== 旅游元数据字段 ====================
+    ScalarFieldSpec(field_name="city", datatype=DataType.VARCHAR, max_length=65535),
+    ScalarFieldSpec(field_name="content_type", datatype=DataType.VARCHAR, max_length=65535),
+    ScalarFieldSpec(field_name="entity_name", datatype=DataType.VARCHAR, max_length=65535),
+    ScalarFieldSpec(field_name="source_file", datatype=DataType.VARCHAR, max_length=65535),
+    ScalarFieldSpec(field_name="source_path", datatype=DataType.VARCHAR, max_length=65535),
 )
 
 

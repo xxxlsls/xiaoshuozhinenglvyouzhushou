@@ -49,14 +49,14 @@ class HyDeSearchNode(BaseNode):
             bge_m3client = AIClients.get_bge_m3_client()
         except ConnectionError:
             self.logger.error("BGE-M3 模型连接失败")
-            return state
+            return {}
 
         # ④ 获取 Milvus 客户端
         try:
             milvus_client = StorageClients.get_milvus_client()
         except ConnectionError:
             self.logger.error("Milvus 连接失败")
-            return state
+            return {}
 
         # ⑤ 拼接 + 向量化（原问题 + 换行符 + 假设文档）
         embedding_document = f"{validated_query}\n{hy_document}"
@@ -67,10 +67,13 @@ class HyDeSearchNode(BaseNode):
             logger.info(f"嵌入结果: {embedding_result}")
         except Exception as e:
             self.logger.error(f"嵌入失败 原因:{str(e)}")
-            return state
+            return {}
 
         # ⑥ 构建过滤表达式以及表达式参数（复用 milvus_util 的模板参数方式）
-        filter_expr, filter_expr_param = item_names_filter(item_names=validated_item_names)
+        if validated_item_names:
+            filter_expr, filter_expr_param = item_names_filter(item_names=validated_item_names)
+        else:
+            filter_expr, filter_expr_param = None, None
 
         try:
             # ⑦ 创建混合搜索请求（稠密 + 稀疏两路）
@@ -91,13 +94,13 @@ class HyDeSearchNode(BaseNode):
 
             # ⑨ 判空：结果为空或第一路结果为空 → return state
             if not hybrid_search_result or not hybrid_search_result[0]:
-                return state
+                return {}
 
             # ⑩ 更新 state 返回（只返回变更字段，供后续 rrf 节点融合）
             return {"hyde_embedding_chunks": hybrid_search_result[0]}
         except Exception as e:
             self.logger.error(f"HyDE 混合检索失败 原因:{str(e)}")
-            return state
+            return {}
 
     def _generate_hy_document(self, validated_query: str, validate_item_names: List[str]) -> str:
         """使用 LLM 生成假设性文档"""
@@ -108,13 +111,13 @@ class HyDeSearchNode(BaseNode):
         if not llm_client:
             return ""
 
-        # ③ 组装提示词
-
+        # ③ 组装提示词（item_names 为空时使用通用旅游提示）
+        item_hint = ", ".join(validate_item_names) if validate_item_names else "旅游"
         user_prompt = USER_HYDE_PROMPT_TEMPLATE.format(
-            item_hint=validate_item_names,
+            item_hint=item_hint,
             rewritten_query=validated_query
         )
-        system_prompt = f"您是一位{validate_item_names}的技术文档领域的专家，主要擅长编写技术文档、操作手册、文档规格说明"
+        system_prompt = f"您是一位{item_hint}领域的旅游专家，主要擅长编写旅游攻略、景点介绍、美食推荐、住宿推荐等内容"
 
         try:
             # ④ 调用 LLM（消息列表：[SystemMessage(...), HumanMessage(...)]）
@@ -149,7 +152,7 @@ class HyDeSearchNode(BaseNode):
         #         node_name=self.name, field_name='item_names', expected_type=list)
         if not rewritten_query or not isinstance(rewritten_query, str):
             raise StateFieldError(node_name=self.name, field_name='rewritten_query', expected_type=str)
-        if not item_names or not isinstance(item_names, list):
+        if item_names is None or not isinstance(item_names, list):
             raise StateFieldError(node_name=self.name, field_name='item_names', expected_type=list)
 
 
