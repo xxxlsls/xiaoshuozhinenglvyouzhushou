@@ -122,10 +122,7 @@ python api/import_router.py
 python api/query_router.py
 ```
 
-### 6. 访问页面
 
-- 聊天页：http://127.0.0.1:8001/chat
-- 导入页：http://127.0.0.1:8000/import
 
 ## 📡 API 接口
 
